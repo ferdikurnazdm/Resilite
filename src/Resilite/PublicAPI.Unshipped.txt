@@ -1,0 +1,93 @@
+#nullable enable
+override Resilite.ResiliencePipelineRegistration.Equals(object? obj) -> bool
+override Resilite.ResiliencePipelineRegistration.GetHashCode() -> int
+override Resilite.ResiliencePipelineRegistration.ToString() -> string!
+Resilite.BrokenCircuitException
+Resilite.BrokenCircuitException.BrokenCircuitException(string! message) -> void
+Resilite.BrokenCircuitException.BrokenCircuitException(string! message, System.Exception! innerException) -> void
+Resilite.CircuitBreakerOptions
+Resilite.CircuitBreakerOptions.BreakDuration.get -> System.TimeSpan
+Resilite.CircuitBreakerOptions.BreakDuration.set -> void
+Resilite.CircuitBreakerOptions.CircuitBreakerOptions() -> void
+Resilite.CircuitBreakerOptions.FailureThreshold.get -> int
+Resilite.CircuitBreakerOptions.FailureThreshold.set -> void
+Resilite.CircuitBreakerOptions.ShouldHandle.get -> System.Func<System.Exception!, bool>!
+Resilite.CircuitBreakerOptions.ShouldHandle.set -> void
+Resilite.CircuitBreakerPolicy
+Resilite.CircuitBreakerPolicy.CircuitBreakerPolicy(Resilite.CircuitBreakerOptions! options) -> void
+Resilite.CircuitBreakerPolicy.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+Resilite.CircuitState
+Resilite.CircuitState.Closed = 0 -> Resilite.CircuitState
+Resilite.CircuitState.HalfOpen = 2 -> Resilite.CircuitState
+Resilite.CircuitState.Open = 1 -> Resilite.CircuitState
+Resilite.IResiliencePipeline
+Resilite.IResiliencePipeline.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action) -> System.Threading.Tasks.Task!
+Resilite.IResiliencePipeline.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Resilite.IResiliencePipeline.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action) -> System.Threading.Tasks.Task<T>!
+Resilite.IResiliencePipeline.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+Resilite.IResiliencePipelineRegistry
+Resilite.IResiliencePipelineRegistry.Get(string! name) -> Resilite.IResiliencePipeline!
+Resilite.IResiliencePipelineRegistry.Register(Resilite.ResiliencePipelineRegistration! registration) -> void
+Resilite.JitterMode
+Resilite.JitterMode.Equal = 1 -> Resilite.JitterMode
+Resilite.JitterMode.Full = 2 -> Resilite.JitterMode
+Resilite.JitterMode.None = 0 -> Resilite.JitterMode
+Resilite.ResiliencePipeline
+Resilite.ResiliencePipeline.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action) -> System.Threading.Tasks.Task!
+Resilite.ResiliencePipeline.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Resilite.ResiliencePipeline.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action) -> System.Threading.Tasks.Task<T>!
+Resilite.ResiliencePipeline.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+Resilite.ResiliencePipeline.ResiliencePipeline(Resilite.TimeoutPolicy? timeoutPolicy = null, Resilite.RetryPolicy? retryPolicy = null, Resilite.CircuitBreakerPolicy? circuitBreakerPolicy = null) -> void
+Resilite.ResiliencePipelineBuilder
+Resilite.ResiliencePipelineBuilder.AddCircuitBreaker(System.Action<Resilite.CircuitBreakerOptions!>! configure) -> Resilite.ResiliencePipelineBuilder!
+Resilite.ResiliencePipelineBuilder.AddRetry(System.Action<Resilite.RetryOptions!>! configure) -> Resilite.ResiliencePipelineBuilder!
+Resilite.ResiliencePipelineBuilder.AddTimeout(System.Action<Resilite.TimeoutOptions!>! configure) -> Resilite.ResiliencePipelineBuilder!
+Resilite.ResiliencePipelineBuilder.Build() -> Resilite.IResiliencePipeline!
+Resilite.ResiliencePipelineBuilder.ResiliencePipelineBuilder() -> void
+Resilite.ResiliencePipelineRegistration
+Resilite.ResiliencePipelineRegistration.<Clone>$() -> Resilite.ResiliencePipelineRegistration!
+Resilite.ResiliencePipelineRegistration.Deconstruct(out string! Name, out Resilite.IResiliencePipeline! Pipeline) -> void
+Resilite.ResiliencePipelineRegistration.Equals(Resilite.ResiliencePipelineRegistration? other) -> bool
+Resilite.ResiliencePipelineRegistration.Name.get -> string!
+Resilite.ResiliencePipelineRegistration.Name.init -> void
+Resilite.ResiliencePipelineRegistration.Pipeline.get -> Resilite.IResiliencePipeline!
+Resilite.ResiliencePipelineRegistration.Pipeline.init -> void
+Resilite.ResiliencePipelineRegistration.ResiliencePipelineRegistration(string! Name, Resilite.IResiliencePipeline! Pipeline) -> void
+Resilite.ResiliencePipelineRegistry
+Resilite.ResiliencePipelineRegistry.Get(string! name) -> Resilite.IResiliencePipeline!
+Resilite.ResiliencePipelineRegistry.Register(Resilite.ResiliencePipelineRegistration! registration) -> void
+Resilite.ResiliencePipelineRegistry.ResiliencePipelineRegistry(System.Collections.Generic.IEnumerable<Resilite.ResiliencePipelineRegistration!>! registrations) -> void
+Resilite.ResilienceTimeoutException
+Resilite.ResilienceTimeoutException.PipelineName.get -> string?
+Resilite.ResilienceTimeoutException.ResilienceTimeoutException(System.TimeSpan timeout, string? pipelineName = null, System.Exception? innerException = null) -> void
+Resilite.ResilienceTimeoutException.Timeout.get -> System.TimeSpan
+Resilite.RetryOptions
+Resilite.RetryOptions.Delay.get -> System.TimeSpan
+Resilite.RetryOptions.Delay.set -> void
+Resilite.RetryOptions.Jitter.get -> Resilite.JitterMode
+Resilite.RetryOptions.Jitter.set -> void
+Resilite.RetryOptions.MaxDelay.get -> System.TimeSpan
+Resilite.RetryOptions.MaxDelay.set -> void
+Resilite.RetryOptions.MaxRetryAttempts.get -> int
+Resilite.RetryOptions.MaxRetryAttempts.set -> void
+Resilite.RetryOptions.MinDelay.get -> System.TimeSpan
+Resilite.RetryOptions.MinDelay.set -> void
+Resilite.RetryOptions.RetryOptions() -> void
+Resilite.RetryOptions.ShouldHandle.get -> System.Func<System.Exception!, bool>!
+Resilite.RetryOptions.ShouldHandle.set -> void
+Resilite.RetryOptions.UseExponentialBackoff.get -> bool
+Resilite.RetryOptions.UseExponentialBackoff.set -> void
+Resilite.RetryOptions.UseJitter.get -> bool
+Resilite.RetryOptions.UseJitter.set -> void
+Resilite.RetryPolicy
+Resilite.RetryPolicy.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+Resilite.RetryPolicy.RetryPolicy(Resilite.RetryOptions! options) -> void
+Resilite.TimeoutOptions
+Resilite.TimeoutOptions.Timeout.get -> System.TimeSpan
+Resilite.TimeoutOptions.Timeout.set -> void
+Resilite.TimeoutOptions.TimeoutOptions() -> void
+Resilite.TimeoutPolicy
+Resilite.TimeoutPolicy.ExecuteAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken externalToken) -> System.Threading.Tasks.Task<T>!
+Resilite.TimeoutPolicy.TimeoutPolicy(Resilite.TimeoutOptions! options) -> void
+static Resilite.ResiliencePipelineRegistration.operator !=(Resilite.ResiliencePipelineRegistration? left, Resilite.ResiliencePipelineRegistration? right) -> bool
+static Resilite.ResiliencePipelineRegistration.operator ==(Resilite.ResiliencePipelineRegistration? left, Resilite.ResiliencePipelineRegistration? right) -> bool

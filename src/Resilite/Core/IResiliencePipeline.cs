@@ -6,9 +6,15 @@ public interface IResiliencePipeline
 {
     Task<T> ExecuteAsync<T>(
         Func<CancellationToken, Task<T>> action, 
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken);
+
+    Task<T> ExecuteAsync<T>(
+        Func<CancellationToken, Task<T>> action);
 
     Task ExecuteAsync(
         Func<CancellationToken, Task> action, 
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken);
+
+    Task ExecuteAsync(
+        Func<CancellationToken, Task> action);
 }

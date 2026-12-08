@@ -133,9 +133,9 @@ static async Task Scenario_CircuitBreaker_FullLifecycleAsync()
 
     // 2 hatada devreyi aç, 3 saniye açık tut
     var pipeline = new ResiliencePipelineBuilder()
-        .AddCircuitBreaker(options => 
+        .AddCircuitBreaker(options =>
         {
-            options.FailureThreshold = 2; 
+            options.FailureThreshold = 2;
             options.BreakDuration = TimeSpan.FromSeconds(3);
         })
         .Build();
@@ -199,15 +199,15 @@ static async Task Scenario_CombinedPipeline_SuccessAndFailureAsync()
 
     // Kurulum: 1.5 sn timeout, 2 retry hakkı, 3 hata eşikli devre kesici
     var pipeline = new ResiliencePipelineBuilder()
-        .AddTimeout(options =>  options.Timeout = TimeSpan.FromSeconds(1.5))
-        .AddRetry(options => 
+        .AddTimeout(options => options.Timeout = TimeSpan.FromSeconds(1.5))
+        .AddRetry(options =>
         {
-            options.MaxRetryAttempts = 2; 
+            options.MaxRetryAttempts = 2;
             options.Delay = TimeSpan.FromMilliseconds(100);
         })
-        .AddCircuitBreaker(options => 
+        .AddCircuitBreaker(options =>
         {
-            options.FailureThreshold = 3; 
+            options.FailureThreshold = 3;
             options.BreakDuration = TimeSpan.FromSeconds(5);
         })
         .Build();
@@ -231,7 +231,7 @@ static async Task Scenario_CombinedPipeline_SuccessAndFailureAsync()
             }
 
             Console.WriteLine($"-> Deneme #{callCount}: İşlem hızla tamamlanıyor.");
-            
+
             return "Kombine Başarı Raporu";
         });
 
@@ -242,60 +242,3 @@ static async Task Scenario_CombinedPipeline_SuccessAndFailureAsync()
         Console.WriteLine($"[Beklenmeyen Hata]: {ex.GetType().Name} -> {ex.Message}");
     }
 }
-
-
-
-/// <summary>
-/// SENARYO 5: Senkron (Sync) metotlar ve farklı protokol simülasyonları testi.
-/// </summary>
-// static void Scenario_SynchronousAndProtocolUsage()
-// {
-//     Console.WriteLine(">>> [SENARYO 5] Senkron Metot ve Protokol Entegrasyon Testi...");
-
-//     // Boru hattımızı kuruyoruz (Retry ve Timeout içeren akış)
-//     var pipeline = new ResiliencePipelineBuilder()
-//         .AddRetry(maxRetryAttempts: 3, delay: TimeSpan.FromMilliseconds(100))
-//         .Build();
-
-//     int syncAttempt = 0;
-
-//     try
-//     {
-//         // Senkron Değer Döndüren Metot Testi (.Execute<T>)
-//         var syncResult = pipeline.Execute(() =>
-//         {
-//             syncAttempt++;
-
-//             Console.WriteLine($"-> Senkron işlem çalıştırılıyor... (Deneme: {syncAttempt})");
-
-//             if (syncAttempt < 3)
-//             {
-//                 throw new IOException("Erişim reddedildi, tekrar deneniyor...");
-//             }
-
-//             return "Senkron Veri Okundu";
-//         });
-
-//         Console.WriteLine($"[SENARYO 5 BAŞARILI]: {syncResult} (Toplam Deneme: {syncAttempt})");
-//     }
-//     catch (Exception ex)
-//     {
-//         Console.WriteLine($"[Senkron Hata]: {ex.Message}");
-//     }
-
-//     try
-//     {
-//         Console.WriteLine("\n-> Senkron void işlem tetikleniyor...");
-
-//         pipeline.Execute(() =>
-//         {
-//             Console.WriteLine("Senkron loglama veya dosya yazma işlemi gerçekleştirildi.");
-//         });
-
-//         Console.WriteLine("[SENARYO 5.2 BAŞARILI]: Void işlem hatasız tamamlandı.");
-//     }
-//     catch (Exception ex)
-//     {
-//         Console.WriteLine($"[Void Hata]: {ex.Message}");
-//     }
-// }

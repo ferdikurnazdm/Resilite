@@ -22,7 +22,7 @@ public sealed class ResiliencePipeline : IResiliencePipeline
 
     public async Task<T> ExecuteAsync<T>(
         Func<CancellationToken, Task<T>> action, 
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         Func<CancellationToken, Task<T>> currentAction = async (ct) =>
         {
@@ -53,7 +53,7 @@ public sealed class ResiliencePipeline : IResiliencePipeline
 
     public async Task ExecuteAsync(
         Func<CancellationToken, Task> action, 
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         await ExecuteAsync(async ct =>
         {
@@ -62,5 +62,15 @@ public sealed class ResiliencePipeline : IResiliencePipeline
             return true;
             
         }, cancellationToken);
+    }
+
+    public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action)
+    {
+        return ExecuteAsync(action, CancellationToken.None);
+    }
+
+    public Task ExecuteAsync(Func<CancellationToken, Task> action)
+    {
+        return ExecuteAsync(action, CancellationToken.None);
     }
 }

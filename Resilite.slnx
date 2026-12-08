@@ -5,6 +5,7 @@
   <Folder Name="/src/">
     <Project Path="src/Resilite.DependencyInjection/Resilite.DependencyInjection.csproj" />
     <Project Path="src/Resilite/Resilite.csproj" />
+    <Project Path="src/Snippets/Snippets.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Resilite.UnitTest/Resilite.UnitTest.csproj" />
