@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Resilite\Resilite.csproj" />
+    <ProjectReference Include="..\..\src\Resilite.Abstractions\Resilite.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Resilite.Core\Resilite.Core.csproj" />
+    <ProjectReference Include="..\..\src\Resilite.Strategies\Resilite.Strategies.csproj" />
   </ItemGroup>
 
 </Project>

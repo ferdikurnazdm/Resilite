@@ -1,16 +1,21 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Resilite.DependencyInjection;
+namespace Resilite;
 
 public static class ServiceCollectionExtensions
 {
+    private const string DefaultPipelineName = "Default";
+
     public static IServiceCollection AddResiliteRegistry(
         this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddSingleton<IResiliencePipelineRegistry, ResiliencePipelineRegistry>();
+        services.TryAddSingleton<
+            IResiliencePipelineRegistry,
+            ResiliencePipelineRegistry>();
 
         return services;
     }
@@ -32,6 +37,8 @@ public static class ServiceCollectionExtensions
 
         var pipeline = builder.Build();
 
+        services.AddResiliteRegistry();
+
         services.AddSingleton(
             new ResiliencePipelineRegistration(
                 name,
@@ -45,7 +52,7 @@ public static class ServiceCollectionExtensions
         Action<ResiliencePipelineBuilder> configureBuilder)
     {
         return services.AddResilitePipeline(
-            "Default",
+            DefaultPipelineName,
             configureBuilder);
     }
 }

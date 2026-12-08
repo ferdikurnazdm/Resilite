@@ -1,32 +1,66 @@
 ﻿using Resilite;
 
-Console.WriteLine("==================================================");
-Console.WriteLine("       RESİLİTE KÜTÜPHANESİ - SENARYO TESTLERİ    ");
-Console.WriteLine("==================================================\n");
+Console.WriteLine("==============================================");
+Console.WriteLine("       RESILITE - SCENARIO TESTS");
+Console.WriteLine("==============================================");
 
-// 1. Senaryo: Temel Zaman Aşımı (Timeout) Başarı ve Başarısızlık Durumları
-await Scenario_Timeout_VariationsAsync();
+var scenarios = new (string Name, Func<Task> Execute)[]
+{
+    ("Timeout", Scenario_Timeout_VariationsAsync),
 
-Console.WriteLine("\n--------------------------------------------------\n");
+    ("Retry", Scenario_Retry_ExponentialBackoffAsync),
 
-// 2. Senaryo: Üstel Artan Bekleme (Exponential Backoff) ile Retry Testi
-await Scenario_Retry_ExponentialBackoffAsync();
+    ("Circuit Breaker", Scenario_CircuitBreaker_FullLifecycleAsync),
 
-Console.WriteLine("\n--------------------------------------------------\n");
+    ("Combined Pipeline", Scenario_CombinedPipeline_SuccessAndFailureAsync),
 
-// 3. Senaryo: Circuit Breaker'ın Tam Yaşam Döngüsü (Closed -> Open -> Half-Open -> Closed)
-await Scenario_CircuitBreaker_FullLifecycleAsync();
+    ("Pipeline Isolation", Scenario_Pipeline_IsolationAsync),
 
-Console.WriteLine("\n--------------------------------------------------\n");
+    ("Cancellation", Scenario_CancellationAsync),
 
-// 4. Senaryo: Tüm Kuralların Birlikte Çalıştığı Boru Hattı (Pipeline) Entegrasyonu
-await Scenario_CombinedPipeline_SuccessAndFailureAsync();
+    ("Fallback", Scenario_FallbackAsync),
 
-// Scenario_SynchronousAndProtocolUsage();
+    ("Async Fallback", Scenario_Fallback_AlternativeActionAsync),
 
-Console.WriteLine("\n==================================================");
-Console.WriteLine("       TÜM SENARYO TESTLERİ TAMAMLANDI            ");
-Console.WriteLine("==================================================");
+    ("Fallback On Success", Scenario_Fallback_OnSuccessAsync),
+
+    ("Combined Pipeline With Fallback", Scenario_Fallback_CombinedPipelineAsync)
+};
+
+var passed = 0;
+
+var failed = 0;
+
+foreach (var scenario in scenarios)
+{
+    Console.WriteLine("\n----------------------------------------------");
+
+    try
+    {
+        await scenario.Execute();
+
+        passed++;
+
+        Console.WriteLine($"[PASS] {scenario.Name}");
+    }
+    catch (Exception ex)
+    {
+        failed++;
+
+        Console.WriteLine($"[FAIL] {scenario.Name}");
+        Console.WriteLine($"{ex.GetType().Name}: {ex.Message}");
+    }
+}
+
+Console.WriteLine("\n==============================================");
+Console.WriteLine("              TEST SUMMARY");
+Console.WriteLine("==============================================");
+Console.WriteLine($"Total  : {scenarios.Length}");
+Console.WriteLine($"Passed : {passed}");
+Console.WriteLine($"Failed : {failed}");
+Console.WriteLine("==============================================");
+
+Environment.ExitCode = failed == 0 ? 0 : 1;
 
 
 
@@ -36,46 +70,41 @@ Console.WriteLine("==================================================");
 /// </summary>
 static async Task Scenario_Timeout_VariationsAsync()
 {
-    Console.WriteLine(">>> [SENARYO 1] Zaman Aşımı (Timeout) Varyasyonları Test Ediliyor...");
+    Console.WriteLine(
+        ">>> [SENARYO 1] Timeout Testi");
 
     var pipeline = new ResiliencePipelineBuilder()
-        .AddTimeout(options => options.Timeout = TimeSpan.FromSeconds(1)) // 1 saniye sınır
+        .AddTimeout(options =>
+        {
+            options.Timeout = TimeSpan.FromSeconds(1);
+        })
         .Build();
 
-    // Durum A: Süreye uyan işlem (Başarılı olmalı)
+    // A: Başarılı işlem
+    var result = await pipeline.ExecuteAsync(async ct =>
+    {
+        await Task.Delay(300, ct);
+
+        return "İşlem zamanında tamamlandı.";
+    });
+
+    Console.WriteLine($"[BAŞARILI]: {result}");
+
+    // B: Timeout
     try
     {
-        Console.WriteLine("[1.A] Hızlı işlem çalıştırılıyor (0.3 sn)...");
-
-        var result = await pipeline.ExecuteAsync(async ct =>
-        {
-            await Task.Delay(300, ct);
-
-            return "İşlem Zamanında Bitti";
-        });
-
-        Console.WriteLine($"[BAŞARILI]: {result}");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[BEKLENMEYEN HATA]: {ex.Message}");
-    }
-
-    // Durum B: Süreyi aşan işlem (Timeout fırlatmalı)
-    try
-    {
-        Console.WriteLine("\n[1.B] Yavaş işlem çalıştırılıyor (2 sn)...");
-
         await pipeline.ExecuteAsync(async ct =>
         {
             await Task.Delay(2000, ct);
-
-            return "Bu çalışmamalı";
         });
+
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Timeout gerçekleşmedi.");
     }
     catch (ResilienceTimeoutException ex)
     {
-        Console.WriteLine($"[BAŞARILI YAKALAMA]: {ex.Message}");
+        Console.WriteLine(
+            $"[BAŞARILI] Timeout yakalandı: {ex.Message}");
     }
 }
 
@@ -84,44 +113,55 @@ static async Task Scenario_Timeout_VariationsAsync()
 /// </summary>
 static async Task Scenario_Retry_ExponentialBackoffAsync()
 {
-    Console.WriteLine(">>> [SENARYO 2] Retry ve Exponential Backoff Test Ediliyor...");
+    Console.WriteLine(
+        ">>> [SENARYO 2] Retry ve Exponential Backoff Testi");
 
-    // 4 deneme hakkı, başlangıç gecikmesi 200ms
     var pipeline = new ResiliencePipelineBuilder()
         .AddRetry(options =>
         {
             options.MaxRetryAttempts = 4;
+
             options.Delay = TimeSpan.FromMilliseconds(200);
+
             options.UseExponentialBackoff = true;
-            options.UseJitter = true;
+
+            options.Jitter = JitterMode.None;
+
+            options.ShouldHandle = ex => ex is IOException;
         })
         .Build();
 
-    int attempt = 0;
+    var attempt = 0;
 
-    try
+    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+    var result = await pipeline.ExecuteAsync(ct =>
     {
-        var data = await pipeline.ExecuteAsync(async ct =>
+        attempt++;
+
+        Console.WriteLine(
+            $"-> Deneme #{attempt} | " +
+            $"Geçen süre: {stopwatch.ElapsedMilliseconds} ms");
+
+        if (attempt < 4)
         {
-            attempt++;
+            throw new IOException(
+                $"Port hatası - Deneme {attempt}");
+        }
 
-            Console.WriteLine($"-> Donanım bağlantı denemesi #{attempt} yapılıyor...");
+        return Task.FromResult("Veri akışı sağlandı.");
+    });
 
-            if (attempt < 4)
-            {
-                // İlk 3 denemede geçici G/Ç hatası fırlatalım
-                throw new IOException($"Port hatası - Deneme {attempt}");
-            }
-
-            return "Veri Akışı Sağlandı!";
-        });
-
-        Console.WriteLine($"[SONUÇ BAŞARILI]: {data} (Toplam {attempt}. denemede)");
-    }
-    catch (Exception ex)
+    if (attempt != 4)
     {
-        Console.WriteLine($"[HATA]: {ex.Message}");
+        throw new InvalidOperationException(
+            $"TEST BAŞARISIZ: Beklenen 4, gerçekleşen {attempt}.");
     }
+
+    Console.WriteLine($"[BAŞARILI]: {result}");
+    Console.WriteLine($"Toplam deneme: {attempt}");
+    Console.WriteLine(
+        $"Toplam süre: {stopwatch.ElapsedMilliseconds} ms");
 }
 
 /// <summary>
@@ -129,65 +169,72 @@ static async Task Scenario_Retry_ExponentialBackoffAsync()
 /// </summary>
 static async Task Scenario_CircuitBreaker_FullLifecycleAsync()
 {
-    Console.WriteLine(">>> [SENARYO 3] Circuit Breaker (Devre Kesici) Yaşam Döngüsü...");
+    Console.WriteLine(
+        ">>> [SENARYO 3] Circuit Breaker Yaşam Döngüsü");
 
-    // 2 hatada devreyi aç, 3 saniye açık tut
     var pipeline = new ResiliencePipelineBuilder()
         .AddCircuitBreaker(options =>
         {
             options.FailureThreshold = 2;
             options.BreakDuration = TimeSpan.FromSeconds(3);
+            options.ShouldHandle = ex => ex is IOException;
         })
         .Build();
 
-    // 1. İstek: Başarısız olacak (Hata sayacı: 1)
-    try
+    // 1. ve 2. başarısız işlem
+    for (var i = 1; i <= 2; i++)
     {
-        await pipeline.ExecuteAsync<string>(async ct => throw new IOException("Cihaz Arızalı 1"));
-    }
-    catch (Exception ex) { Console.WriteLine($"[1. İstek Hatası]: {ex.Message} (Devre Kapalı / Closed)"); }
-
-    // 2. İstek: Başarısız olacak (Hata sayacı: 2 -> Eşik değere ulaşıldı, DEVRE AÇILACAK!)
-    try
-    {
-        await pipeline.ExecuteAsync<string>(async ct => throw new IOException("Cihaz Arızalı 2"));
-    }
-    catch (Exception ex) { Console.WriteLine($"[2. İstek Hatası]: {ex.Message} (Eşik aşıldı, devre AÇILDI!)"); }
-
-    // 3. İstek: Devre açık olduğu için fonksiyona hiç girmeden anında reddedilmeli (Fail-Fast)
-    try
-    {
-        Console.WriteLine("\n[3. İstek Gönderiliyor - Devre AÇIK durumdayken]...");
-        await pipeline.ExecuteAsync<string>(async ct =>
+        try
         {
-            Console.WriteLine("ÇOK ÖNEMLİ: Bu satır yazdırılmamalı, çünkü devre açık!");
-            return "Çalıştı";
+            await pipeline.ExecuteAsync<string>(ct =>
+                throw new IOException($"Cihaz arızası #{i}"));
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine($"[HATA #{i}]: {ex.Message}");
+        }
+    }
+
+    // Devre artık açık olmalı.
+    var actionExecuted = false;
+
+    try
+    {
+        await pipeline.ExecuteAsync(ct =>
+        {
+            actionExecuted = true;
+
+            return Task.FromResult("İşlem çalıştı.");
         });
+
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Devre açılmadı.");
     }
     catch (BrokenCircuitException ex)
     {
-        Console.WriteLine($"[KORUMA DEVREYE GİRDİ]: {ex.Message}");
+        Console.WriteLine($"[OPEN]: {ex.Message}");
     }
 
-    // 4. Bekleme: Devrenin tekrar test moduna (Half-Open) geçmesi için 3.5 saniye bekleyelim
-    Console.WriteLine("\n[Bekleniyor] Devrenin Half-Open durumuna geçmesi için 3.5 saniye bekleniyor...");
+    if (actionExecuted)
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Açık devrede işlem çalıştırıldı.");
+    }
+
+    // Devrenin açık kalma süresinin dolmasını bekle.
+    Console.WriteLine(
+        "[BEKLENİYOR] BreakDuration tamamlanıyor...");
+
     await Task.Delay(3500);
 
-    // 5. İstek: Half-Open durumunda başarılı bir istek atıp devreyi tekrar kapatacağız (Closed)
-    try
-    {
-        Console.WriteLine("[5. İstek Gönderiliyor - Half-Open durumunda test]...");
-        var result = await pipeline.ExecuteAsync<string>(async ct =>
-        {
-            Console.WriteLine("Cihaz iyileşti, yanıt veriyor...");
-            return "Sistem Stabil";
-        });
-        Console.WriteLine($"[BAŞARILI YANIT]: {result} (Devre başarıyla kapandı / Closed)");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[Hata]: {ex.Message}");
-    }
+    // Yeni çağrıda devre doğrudan kapanmalı.
+    var result = await pipeline.ExecuteAsync(ct =>
+        Task.FromResult("Cihaz yeniden yanıt veriyor."));
+
+    Console.WriteLine($"[CLOSED]: {result}");
+
+    Console.WriteLine(
+        "[BAŞARILI] Circuit Breaker yaşam döngüsü tamamlandı.");
 }
 
 /// <summary>
@@ -195,50 +242,422 @@ static async Task Scenario_CircuitBreaker_FullLifecycleAsync()
 /// </summary>
 static async Task Scenario_CombinedPipeline_SuccessAndFailureAsync()
 {
-    Console.WriteLine(">>> [SENARYO 4] Tam Kombine Boru Hattı Testi (Timeout + Retry + Circuit Breaker)...");
+    Console.WriteLine(
+        ">>> [SENARYO 4] Combined Pipeline Testi");
 
-    // Kurulum: 1.5 sn timeout, 2 retry hakkı, 3 hata eşikli devre kesici
     var pipeline = new ResiliencePipelineBuilder()
-        .AddTimeout(options => options.Timeout = TimeSpan.FromSeconds(1.5))
-        .AddRetry(options =>
-        {
-            options.MaxRetryAttempts = 2;
-            options.Delay = TimeSpan.FromMilliseconds(100);
-        })
         .AddCircuitBreaker(options =>
         {
             options.FailureThreshold = 3;
             options.BreakDuration = TimeSpan.FromSeconds(5);
+
+            options.ShouldHandle = ex =>
+                ex is ResilienceTimeoutException;
+        })
+        .AddRetry(options =>
+        {
+            options.MaxRetryAttempts = 2;
+            options.Delay = TimeSpan.FromMilliseconds(100);
+            options.UseExponentialBackoff = false;
+
+            options.ShouldHandle = ex =>
+                ex is ResilienceTimeoutException;
+        })
+        .AddTimeout(options =>
+        {
+            options.Timeout = TimeSpan.FromSeconds(1.5);
         })
         .Build();
 
-    int callCount = 0;
+    var callCount = 0;
 
-    // Bu simülasyonda ilk 2 deneme yavaş çalışıp timeout'a takılacak, 3. denemede ise anında başarılı olacak.
-    try
+    var result = await pipeline.ExecuteAsync(async ct =>
     {
-        Console.WriteLine("Kombine boru hattı üzerinden işlem tetikleniyor...");
+        callCount++;
 
-        var response = await pipeline.ExecuteAsync(async ct =>
+        Console.WriteLine($"-> Deneme #{callCount}");
+
+        if (callCount < 3)
         {
-            callCount++;
+            Console.WriteLine("   Timeout bekleniyor...");
 
-            if (callCount < 3)
-            {
-                Console.WriteLine($"-> Deneme #{callCount}: İşlem yavaşlatılıyor (Timeout tetiklenecek)...");
+            await Task.Delay(2000, ct);
+        }
 
-                await Task.Delay(2000, ct); // 1.5 sn timeout sınırını aşacak
-            }
+        return "Kombine işlem başarılı.";
+    });
 
-            Console.WriteLine($"-> Deneme #{callCount}: İşlem hızla tamamlanıyor.");
+    if (callCount != 3)
+    {
+        throw new InvalidOperationException(
+            $"TEST BAŞARISIZ: Beklenen 3, gerçekleşen {callCount}.");
+    }
 
-            return "Kombine Başarı Raporu";
+    Console.WriteLine($"[BAŞARILI]: {result}");
+
+    Console.WriteLine($"Toplam deneme: {callCount}");
+}
+
+static async Task Scenario_Pipeline_IsolationAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 5] Pipeline State Isolation Testi");
+
+    var builder = new ResiliencePipelineBuilder()
+        .AddCircuitBreaker(options =>
+        {
+            options.FailureThreshold = 1;
+            options.BreakDuration = TimeSpan.FromSeconds(10);
+            options.ShouldHandle = ex => ex is IOException;
         });
 
-        Console.WriteLine($"[SONUÇ]: {response} (Toplam çağrı/deneme: {callCount})");
-    }
-    catch (Exception ex)
+    var pipeline1 = builder.Build();
+    var pipeline2 = builder.Build();
+
+    try
     {
-        Console.WriteLine($"[Beklenmeyen Hata]: {ex.GetType().Name} -> {ex.Message}");
+        await pipeline1.ExecuteAsync<string>(ct =>
+            throw new IOException("Pipeline 1 hatası."));
     }
+    catch (IOException)
+    {
+        Console.WriteLine("[PIPELINE 1] Devre açıldı.");
+    }
+
+    try
+    {
+        await pipeline1.ExecuteAsync(ct =>
+            Task.FromResult("Pipeline 1 çalıştı."));
+
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Pipeline 1 devresi açık değil.");
+    }
+    catch (BrokenCircuitException)
+    {
+        Console.WriteLine("[PIPELINE 1] İşlem engellendi.");
+    }
+
+    var result = await pipeline2.ExecuteAsync(ct =>
+        Task.FromResult("Pipeline 2 bağımsız çalışıyor."));
+
+    Console.WriteLine($"[PIPELINE 2] {result}");
+
+    Console.WriteLine(
+        "[BAŞARILI] Pipeline state izolasyonu doğrulandı.");
+}
+
+static async Task Scenario_CancellationAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 6] Cancellation Testi");
+
+    var pipeline = new ResiliencePipelineBuilder()
+        .AddRetry(options =>
+        {
+            options.MaxRetryAttempts = 3;
+            options.Delay = TimeSpan.FromMilliseconds(100);
+            options.ShouldHandle = _ => true;
+        })
+        .AddTimeout(options =>
+        {
+            options.Timeout = TimeSpan.FromSeconds(5);
+        })
+        .Build();
+
+    using var cts = new CancellationTokenSource();
+
+    cts.CancelAfter(500);
+
+    var attempt = 0;
+
+    try
+    {
+        await pipeline.ExecuteAsync(async ct =>
+        {
+            attempt++;
+
+            await Task.Delay(3000, ct);
+
+        }, cts.Token);
+
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: İşlem iptal edilmedi.");
+    }
+    catch (OperationCanceledException)
+        when (cts.IsCancellationRequested)
+    {
+        if (attempt != 1)
+        {
+            throw new InvalidOperationException(
+                "TEST BAŞARISIZ: İptal sonrası retry yapıldı.");
+        }
+
+        Console.WriteLine("[BAŞARILI] Kullanıcı iptali yakalandı.");
+
+        Console.WriteLine($"Toplam deneme: {attempt}");
+    }
+}
+
+/// <summary>
+/// SENARYO 7: Retry hakları tükendiğinde alternatif
+/// bir değerin döndürülmesi.
+/// </summary>
+static async Task Scenario_FallbackAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 7] Fallback Testi");
+
+    var pipeline = new ResiliencePipelineBuilder()
+        .AddRetry(options =>
+        {
+            options.MaxRetryAttempts = 2;
+            options.Delay = TimeSpan.FromMilliseconds(100);
+            options.UseExponentialBackoff = false;
+            options.Jitter = JitterMode.None;
+            options.ShouldHandle = ex => ex is IOException;
+        })
+        .Build();
+
+    var attempt = 0;
+
+    var result = await pipeline
+        .ExecuteAsync<string>(ct =>
+        {
+            attempt++;
+
+            Console.WriteLine($"-> Deneme #{attempt}");
+
+            throw new IOException(
+                $"Bağlantı hatası - Deneme {attempt}");
+        })
+        .Fallback(
+            "Varsayılan veri",
+            shouldHandle: ex => ex is IOException);
+
+    if (attempt != 3)
+    {
+        throw new InvalidOperationException(
+            $"TEST BAŞARISIZ: Beklenen 3, gerçekleşen {attempt}.");
+    }
+
+    if (result != "Varsayılan veri")
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Fallback değeri döndürülmedi.");
+    }
+
+    Console.WriteLine($"[FALLBACK]: {result}");
+
+    Console.WriteLine($"Toplam deneme: {attempt}");
+
+    Console.WriteLine(
+        "[BAŞARILI] Retry sonrası fallback doğrulandı.");
+}
+
+/// <summary>
+/// SENARYO 8: Ana işlem başarısız olduğunda
+/// asenkron alternatif işlemin çalıştırılması.
+/// </summary>
+static async Task Scenario_Fallback_AlternativeActionAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 8] Async Fallback Testi");
+
+    var pipeline = new ResiliencePipelineBuilder()
+        .Build();
+
+    var fallbackCount = 0;
+
+    var result = await pipeline
+        .ExecuteAsync<string>(ct =>
+        {
+            Console.WriteLine(
+                "[PRIMARY] Ana servis çalıştırılıyor...");
+
+            throw new IOException(
+                "Ana servise erişilemedi.");
+        })
+        .FallbackAsync(
+            async (ex, ct) =>
+            {
+                fallbackCount++;
+
+                Console.WriteLine($"[HATA]: {ex.Message}");
+
+                Console.WriteLine(
+                    "[FALLBACK] Alternatif servis çalıştırılıyor...");
+
+                await Task.Delay(200, ct);
+
+                return "Önbellekten alınan veri";
+            },
+            shouldHandle: ex => ex is IOException);
+
+    if (fallbackCount != 1)
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Fallback bir kez çalıştırılmadı.");
+    }
+
+    if (result != "Önbellekten alınan veri")
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Alternatif veri döndürülmedi.");
+    }
+
+    Console.WriteLine($"[BAŞARILI]: {result}");
+
+    Console.WriteLine(
+        $"Fallback çalışma sayısı: {fallbackCount}");
+}
+
+/// <summary>
+/// SENARYO 9: Ana işlem başarılı olduğunda
+/// fallback mekanizmasının çalıştırılmaması.
+/// </summary>
+static async Task Scenario_Fallback_OnSuccessAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 9] Fallback On Success Testi");
+
+    var pipeline = new ResiliencePipelineBuilder()
+        .Build();
+
+    var fallbackExecuted = false;
+
+    var result = await pipeline
+        .ExecuteAsync(ct =>
+        {
+            Console.WriteLine(
+                "[PRIMARY] Ana işlem başarılı.");
+
+            return Task.FromResult("Orijinal veri");
+        })
+        .FallbackAsync((ex, ct) =>
+        {
+            fallbackExecuted = true;
+
+            return Task.FromResult("Alternatif veri");
+        });
+
+    if (fallbackExecuted)
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Başarılı işlemde fallback çalıştırıldı.");
+    }
+
+    if (result != "Orijinal veri")
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Orijinal sonuç korunmadı.");
+    }
+
+    Console.WriteLine($"[BAŞARILI]: {result}");
+
+    Console.WriteLine(
+        $"Fallback çalıştırıldı mı: {fallbackExecuted}");
+}
+
+/// <summary>
+/// SENARYO 10: Circuit Breaker, Retry, Timeout ve
+/// Fallback mekanizmalarının birlikte çalışması.
+/// </summary>
+static async Task Scenario_Fallback_CombinedPipelineAsync()
+{
+    Console.WriteLine(
+        ">>> [SENARYO 10] Combined Pipeline With Fallback Testi");
+
+    var pipeline = new ResiliencePipelineBuilder()
+        .AddCircuitBreaker(options =>
+        {
+            options.FailureThreshold = 1;
+            options.BreakDuration = TimeSpan.FromSeconds(30);
+
+            options.ShouldHandle = ex =>
+                ex is ResilienceTimeoutException;
+        })
+        .AddRetry(options =>
+        {
+            options.MaxRetryAttempts = 2;
+            options.Delay = TimeSpan.FromMilliseconds(100);
+            options.UseExponentialBackoff = false;
+            options.Jitter = JitterMode.None;
+
+            options.ShouldHandle = ex =>
+                ex is ResilienceTimeoutException;
+        })
+        .AddTimeout(options =>
+        {
+            options.Timeout = TimeSpan.FromMilliseconds(200);
+        })
+        .Build();
+
+    var attempt = 0;
+
+    // A: Timeout ve retry haklarının tükenmesi.
+    var firstResult = await pipeline
+        .ExecuteAsync<string>(async ct =>
+        {
+            attempt++;
+
+            Console.WriteLine($"-> Deneme #{attempt}");
+
+            Console.WriteLine("   Timeout bekleniyor...");
+
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+
+            return "Orijinal veri";
+        })
+        .Fallback(
+            "Servis kullanılamıyor.",
+            shouldHandle: ex =>
+                ex is ResilienceTimeoutException);
+
+    if (attempt != 3)
+    {
+        throw new InvalidOperationException(
+            $"TEST BAŞARISIZ: Beklenen 3, gerçekleşen {attempt}.");
+    }
+
+    if (firstResult != "Servis kullanılamıyor.")
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Timeout sonrası fallback çalışmadı.");
+    }
+
+    Console.WriteLine($"[FALLBACK]: {firstResult}");
+
+    // B: Circuit Breaker açıkken fallback çalışmalı.
+    var actionExecuted = false;
+
+    var secondResult = await pipeline
+        .ExecuteAsync(ct =>
+        {
+            actionExecuted = true;
+
+            return Task.FromResult("Orijinal veri");
+        })
+        .Fallback(
+            "Devre açık, alternatif veri döndürüldü.",
+            shouldHandle: ex =>
+                ex is BrokenCircuitException);
+
+    if (actionExecuted)
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Açık devrede işlem çalıştırıldı.");
+    }
+
+    if (secondResult != "Devre açık, alternatif veri döndürüldü.")
+    {
+        throw new InvalidOperationException(
+            "TEST BAŞARISIZ: Açık devrede fallback çalışmadı.");
+    }
+
+    Console.WriteLine($"[OPEN/FALLBACK]: {secondResult}");
+
+    Console.WriteLine($"Toplam deneme: {attempt}");
+
+    Console.WriteLine(
+        "[BAŞARILI] Tüm resilience mekanizmaları doğrulandı.");
 }
