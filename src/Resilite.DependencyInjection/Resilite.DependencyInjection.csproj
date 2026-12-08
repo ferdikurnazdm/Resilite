@@ -12,8 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Resilite\Resilite.csproj" />
-    <ProjectReference Include="..\Resilite.Abstractions\Resilite.Abstractions.csproj" />
-    <ProjectReference Include="..\Resilite.Core\Resilite.Core.csproj" />
-  </ItemGroup>
+    </ItemGroup>
 
 </Project>

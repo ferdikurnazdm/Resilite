@@ -3,10 +3,7 @@
     <Project Path="samples/Resilite.Sample.Console/Resilite.Sample.Console.csproj" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/Resilite.Abstractions/Resilite.Abstractions.csproj" />
-    <Project Path="src/Resilite.Core/Resilite.Core.csproj" />
     <Project Path="src/Resilite.DependencyInjection/Resilite.DependencyInjection.csproj" />
-    <Project Path="src/Resilite.Strategies/Resilite.Strategies.csproj" />
     <Project Path="src/Resilite/Resilite.csproj" />
   </Folder>
   <Folder Name="/test/">
